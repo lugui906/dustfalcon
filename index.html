@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0b1014" />
+    <meta name="author" content="TS GAME" />
+    <title>尘隼行动 · DUSTFALCON — TS GAME</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <!-- 游戏内 HUD -->
+    <div id="hud" class="hidden">
+      <div id="vignette"></div>
+      <div id="damage-flash"></div>
+      <div id="damage-dirs"></div>
+
+      <div id="hud-top">
+        <div class="minimap-wrap">
+          <canvas id="minimap" width="188" height="188"></canvas>
+          <div class="minimap-label">哨站 · SECTOR 07</div>
+        </div>
+        <div id="match-bar">
+          <div class="match-clock"><span id="match-time">06:00</span><small>剩余时间</small></div>
+          <div class="match-goal"><span id="score-goal">25</span><small>击杀目标</small></div>
+        </div>
+        <div id="kill-feed"></div>
+      </div>
+
+      <div id="compass"><div id="compass-strip"></div><div id="compass-needle"></div></div>
+
+      <div id="crosshair">
+        <i class="ch ch-t"></i><i class="ch ch-b"></i><i class="ch ch-l"></i><i class="ch ch-r"></i>
+        <i id="ch-dot"></i>
+        <div id="hitmarker"><i></i><i></i><i></i><i></i></div>
+      </div>
+
+      <div id="world-labels"></div>
+      <div id="center-toast"></div>
+      <div id="respawn-panel" class="hidden">
+        <div class="respawn-title">你已阵亡</div>
+        <div class="respawn-sub">被 <b id="killer-name">—</b> 击倒 · <span id="respawn-time">3</span> 秒后在安全位置重新部署</div>
+      </div>
+
+      <div id="hud-bottom-left">
+        <div class="health-block">
+          <div class="health-num"><span id="hp-value">100</span><small>HP</small></div>
+          <div class="health-bar"><div id="hp-fill"></div></div>
+        </div>
+        <div class="status-pills">
+          <span id="ping-pill">LAN · -- ms</span>
+          <span id="room-pill">房间 ----</span>
+        </div>
+      </div>
+
+      <div id="hud-bottom-right">
+        <div class="weapon-block">
+          <div class="weapon-top">
+            <span id="weapon-name">隼-I 突击步枪</span>
+            <span id="weapon-mode">全自动</span>
+          </div>
+          <div class="ammo-row">
+            <span id="ammo-mag">30</span><span class="ammo-sep">/</span><span id="ammo-reserve">150</span>
+          </div>
+          <div class="reload-hint" id="reload-hint"><kbd>R</kbd> 换弹</div>
+        </div>
+        <div id="weapon-slots">
+          <div class="slot active" data-slot="0"><b>1</b><span>隼-I</span></div>
+          <div class="slot" data-slot="1"><b>2</b><span>隼-II</span></div>
+        </div>
+      </div>
+
+      <div id="score-strip">
+        <div class="strip-title">实时排名</div>
+        <div id="strip-rows"></div>
+      </div>
+
+      <div id="scoreboard" class="hidden">
+        <div class="sb-head"><span>排名</span><span>代号</span><span>击杀</span><span>阵亡</span><span>延迟</span></div>
+        <div id="sb-rows"></div>
+        <div class="sb-foot">自由竞技 · 率先达到 25 击杀或时间结束时分最高者获胜</div>
+      </div>
+    </div>
+
+    <!-- 开始 / 暂停菜单 -->
+    <div id="menu">
+      <div class="menu-bg-grid"></div>
+      <div class="menu-panel">
+        <div class="brand">
+          <div class="brand-mark">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <path d="M10 38 L30 12 L36 28 L55 22 L41 39 L49 52 L31 45 L18 55 L23 41 Z" fill="currentColor"/>
+              <circle cx="31" cy="31" r="3.2" fill="#0b1014"/>
+            </svg>
+          </div>
+          <div>
+            <div class="brand-en">DUSTFALCON</div>
+            <h1>尘隼行动</h1>
+          </div>
+          <div class="brand-tag">LAN · 3D 真人射击</div>
+        </div>
+
+        <p class="tagline">黄沙掩不住鹰眼。<span>局域网联机，或与 AI 小队来一场 3D 真人对决。</span></p>
+
+        <div class="form-grid">
+          <label class="field">
+            <span>你的代号</span>
+            <input id="callsign" type="text" maxlength="12" placeholder="例如：沙暴" autocomplete="off" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span>房间口令 <em>加入时填写</em></span>
+            <input id="room-code" type="text" maxlength="4" placeholder="4 位口令，如 K7M2" autocomplete="off" spellcheck="false" />
+          </label>
+        </div>
+
+        <div class="menu-actions">
+          <button id="btn-create" class="btn primary">
+            <span class="btn-main">创建房间</span>
+            <span class="btn-sub">生成口令，等朋友加入</span>
+          </button>
+          <button id="btn-join" class="btn">
+            <span class="btn-main">加入房间</span>
+            <span class="btn-sub">输入左侧 4 位口令</span>
+          </button>
+          <button id="btn-quick" class="btn ghost">
+            <span class="btn-main">快速开始</span>
+            <span class="btn-sub">有房就进，没房就开</span>
+          </button>
+        </div>
+
+        <div class="offline-bar">
+          <button id="btn-offline" class="btn offline" type="button">
+            <span class="btn-main">单机对战 · AI</span>
+            <span class="btn-sub">无需联机 · 与 AI 小队交火</span>
+          </button>
+          <div id="offline-diff" class="offline-diff" role="group" aria-label="AI 难度">
+            <span class="diff-label">AI 难度</span>
+            <div class="diff-chips">
+              <button type="button" class="diff-chip" data-diff="easy">新兵</button>
+              <button type="button" class="diff-chip active" data-diff="normal">老兵</button>
+              <button type="button" class="diff-chip" data-diff="hard">王牌</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="lobby-info" class="lobby-info hidden">
+          <div class="lobby-head">
+            <span>房间口令</span>
+            <strong id="lobby-code">----</strong>
+            <button id="btn-copy" class="mini-btn">复制邀请</button>
+          </div>
+          <div class="lobby-url">让朋友在浏览器打开 <code id="lobby-url">http://…</code>，输入相同口令</div>
+          <div id="lobby-players" class="lobby-players"></div>
+          <div class="lobby-tip">至少 2 名玩家即可开战；新玩家加入后不会自动开赛，由房主点击「进入战场」立即开始。</div>
+          <div class="lobby-actions">
+            <button id="btn-start" class="btn primary small"><span class="btn-main">进入战场</span></button>
+            <button id="btn-leave" class="btn ghost small"><span class="btn-main">离开</span></button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd><span>移动</span></div>
+          <div><kbd>鼠标</kbd><span>瞄准 · 左键开火（按住连射）</span></div>
+          <div><kbd>空格</kbd><span>射击 · 按住持续连射</span></div>
+          <div><kbd>右键</kbd><span>机瞄 / 开镜</span></div>
+          <div><kbd>Shift</kbd><span>疾跑</span></div>
+          <div><kbd>F</kbd><span>跳跃</span></div>
+          <div><kbd>C</kbd><span>下蹲（切换）</span></div>
+          <div><kbd>R</kbd><span>换弹</span></div>
+          <div><kbd>1</kbd><kbd>2</kbd><kbd>滚轮</kbd><span>切换武器</span></div>
+          <div><kbd>Tab</kbd><span>计分板</span></div>
+          <div><kbd>Esc</kbd><span>暂停 / 设置</span></div>
+        </div>
+
+        <div class="ts-brandbar">
+          <div class="ts-brand-id">
+            <span class="ts-logo">TS<b>GAME</b><sup>™</sup></span>
+            <span class="ts-brand-label">尘隼行动 · 商标</span>
+          </div>
+          <a class="ts-site" href="https://lugui906.github.io/home" target="_blank" rel="noopener noreferrer">
+            <span class="ts-site-dot"></span>官网 lugui906.github.io/home<span class="ts-site-arrow">↗</span>
+          </a>
+        </div>
+
+        <div class="menu-foot">
+          <button id="btn-menu-settings" class="mini-btn" type="button">设置 · 灵敏度 / 视野 / 音量</button>
+          <span>推荐使用 Edge / Chrome 桌面浏览器 · 键鼠操作</span>
+          <span id="menu-version">v1.0 · 192.168.1.26</span>
+        </div>
+      </div>
+      <div id="toast" class="toast hidden"></div>
+    </div>
+
+    <div id="pause" class="overlay hidden">
+      <div class="overlay-card">
+        <div class="overlay-kicker" id="pause-kicker">PAUSED · 战术暂停</div>
+        <h2 id="pause-title">行动暂停</h2>
+        <p class="overlay-desc" id="pause-desc">鼠标已释放。点击“继续战斗”、画面任意空白处或按 Enter 重新锁定视角；你的士兵会留在原地待命。灵敏度 / 视野 / 音量 / 瞄准辅助可在下方调整。</p>
+        <div class="setting-row"><span>鼠标灵敏度</span><input id="set-sens" type="range" min="0.3" max="2.5" step="0.05" value="1" /><output id="out-sens">1.00</output></div>
+        <div class="setting-row"><span>视野 FOV</span><input id="set-fov" type="range" min="70" max="110" step="1" value="90" /><output id="out-fov">90</output></div>
+        <div class="setting-row"><span>主音量</span><input id="set-vol" type="range" min="0" max="1" step="0.05" value="0.7" /><output id="out-vol">70</output></div>
+        <label class="setting-row setting-toggle"><span>瞄准辅助</span><input id="set-assist" type="checkbox" checked /><output id="out-assist">开</output></label>
+        <div class="overlay-actions">
+          <button id="btn-resume" class="btn primary"><span class="btn-main">继续战斗</span></button>
+          <button id="btn-pause-leave" class="btn ghost"><span class="btn-main">离开房间</span></button>
+        </div>
+      </div>
+    </div>
+
+    <div id="results" class="overlay hidden">
+      <div class="overlay-card">
+        <div class="overlay-kicker" id="result-kicker">MATCH COMPLETE</div>
+        <h2 id="result-title">对局结束</h2>
+        <div class="result-hero">
+          <div class="result-place"><small>名次</small><strong id="result-place">1</strong></div>
+          <div class="result-hero-text"><strong id="result-main">胜利</strong><span id="result-sub"></span></div>
+        </div>
+        <div class="result-table"><div class="result-row head"><span>#</span><span>代号</span><span>击杀</span><span>阵亡</span></div><div id="result-rows"></div></div>
+        <div class="overlay-actions">
+          <button id="btn-rematch" class="btn primary"><span class="btn-main">再来一局</span></button>
+          <button id="btn-result-leave" class="btn ghost"><span class="btn-main">离开房间</span></button>
+        </div>
+        <div class="results-note" id="results-note"></div>
+        <div class="ts-brandline">TS GAME™ · <a href="https://lugui906.github.io/home" target="_blank" rel="noopener noreferrer">lugui906.github.io/home</a></div>
+      </div>
+    </div>
+
+    <div id="scope" class="hidden"><div class="scope-ring"></div><div class="scope-h"></div><div class="scope-v"></div><div class="scope-dot"></div><div class="scope-info">隼-II · 4×</div></div>
+
+    <div id="loading" class="hidden"><div class="spinner"></div><span id="loading-text">正在接入战场…</span></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

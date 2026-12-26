@@ -1,0 +1,23 @@
+{
+  "name": "dustfalcon",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "尘隼行动 DUSTFALCON — 局域网 3D 真人射击游戏",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "start": "node server/index.js",
+    "go": "npm run build && node server/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^6.0.0",
+    "three": "^0.180.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1",
+    "vite": "^7.3.8"
+  }
+}
